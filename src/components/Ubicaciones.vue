@@ -3,13 +3,15 @@ import { computed, ref } from 'vue'
 
 const props = defineProps({
   ubicaciones: { type: Array, required: true },
-  muebles: { type: Array, required: true }
+  muebles: { type: Array, required: true },
+  soloConsulta: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['registrar'])
+const emit = defineEmits(['registrar', 'editar', 'eliminar'])
 
 const mostrarFormulario = ref(false)
 const textoBusqueda = ref('')
+const ubicacionEdicion = ref(null)
 const formulario = ref({ nombre: '', bloque: '' })
 
 const ubicacionesFiltradas = computed(() => {
@@ -21,24 +23,49 @@ const ubicacionesFiltradas = computed(() => {
   )
 })
 
-// Cuenta cuántos muebles están registrados en una ubicación.
+// Cuenta los muebles de una ubicación
 function contarMuebles(nombreUbicacion) {
-  return props.muebles.filter((mueble) => mueble.ubicacion === nombreUbicacion).length
+  return props.muebles.filter(
+    (mueble) => mueble.ubicacion === nombreUbicacion
+  ).length
 }
 
+// Preparar edición
+function prepararEdicion(ubicacion) {
+  ubicacionEdicion.value = ubicacion.nombre
+
+  formulario.value = {
+    nombre: ubicacion.nombre,
+    bloque: ubicacion.bloque
+  }
+
+  mostrarFormulario.value = true
+}
+
+// Cancelar formulario
+function cancelarFormulario() {
+  formulario.value = { nombre: '', bloque: '' }
+  ubicacionEdicion.value = null
+  mostrarFormulario.value = false
+}
+
+// Registrar o editar ubicación
 function registrarUbicacion() {
+  if (props.soloConsulta) return
+
   const nombre = formulario.value.nombre.trim()
   const bloque = formulario.value.bloque.trim()
 
-  // Validación 1: no se aceptan campos vacíos.
   if (!nombre || !bloque) {
     window.alert('Complete el nombre y el bloque de la ubicación.')
     return
   }
 
-  // Validación 2: el nombre de la ubicación debe ser único.
+  // Validar que el nombre no se repita
   const yaExiste = props.ubicaciones.some(
-    (ubicacion) => ubicacion.nombre.toLowerCase() === nombre.toLowerCase()
+    (ubicacion) =>
+      ubicacion.nombre.toLowerCase() === nombre.toLowerCase() &&
+      ubicacion.nombre !== ubicacionEdicion.value
   )
 
   if (yaExiste) {
@@ -46,10 +73,38 @@ function registrarUbicacion() {
     return
   }
 
-  emit('registrar', { nombre, bloque })
-  formulario.value = { nombre: '', bloque: '' }
-  mostrarFormulario.value = false
-  window.alert('Ubicación registrada correctamente.')
+  if (ubicacionEdicion.value !== null) {
+    emit('editar', {
+      nombreAnterior: ubicacionEdicion.value,
+      ubicacion: { nombre, bloque }
+    })
+
+    window.alert('Ubicación actualizada correctamente.')
+  } else {
+    emit('registrar', { nombre, bloque })
+    window.alert('Ubicación registrada correctamente.')
+  }
+
+  cancelarFormulario()
+}
+
+// Eliminar ubicación
+function eliminarUbicacion(ubicacion) {
+  if (props.soloConsulta) return
+
+  const tieneMuebles = props.muebles.some(
+    (mueble) => mueble.ubicacion === ubicacion.nombre
+  )
+
+  if (tieneMuebles) {
+    window.alert('No puedes eliminar esta ubicación porque tiene muebles asociados.')
+    return
+  }
+
+  if (window.confirm(`¿Deseas eliminar la ubicación ${ubicacion.nombre}?`)) {
+    emit('eliminar', ubicacion.nombre)
+    window.alert('Solicitud de eliminación enviada.')
+  }
 }
 </script>
 
@@ -60,35 +115,82 @@ function registrarUbicacion() {
         <h3>Ubicaciones</h3>
         <p class="texto-secundario">Espacios donde se encuentra el mobiliario.</p>
       </div>
-      <button class="boton principal" @click="mostrarFormulario = !mostrarFormulario">
+
+      <button
+        v-if="!props.soloConsulta"
+        class="boton principal"
+        @click="cancelarFormulario(); mostrarFormulario = true"
+      >
         ＋ Agregar ubicación
       </button>
     </div>
 
     <div class="filtros filtros-simples">
-      <input v-model="textoBusqueda" type="search" placeholder="Buscar por nombre o bloque" />
+      <input
+        v-model="textoBusqueda"
+        type="search"
+        placeholder="Buscar por nombre o bloque"
+      />
     </div>
 
-    <div v-if="mostrarFormulario" class="panel-formulario">
+    <div v-if="mostrarFormulario && !props.soloConsulta" class="panel-formulario">
+      <h3>{{ ubicacionEdicion !== null ? 'Editar ubicación' : 'Registrar ubicación' }}</h3>
+
       <form class="formulario-en-linea" @submit.prevent="registrarUbicacion">
-        <label>Nombre
+        <label>
+          Nombre
           <input v-model="formulario.nombre" required placeholder="Ej. Aula 201" />
         </label>
-        <label>Facultad o bloque
+
+        <label>
+          Facultad o bloque
           <input v-model="formulario.bloque" required placeholder="Ej. FCVT - Bloque 10" />
         </label>
-        <button class="boton exito" type="submit">Agregar</button>
-        <button class="boton peligro" type="button" @click="mostrarFormulario = false">Cancelar</button>
+
+        <button class="boton exito" type="submit">
+          {{ ubicacionEdicion !== null ? 'Guardar cambios' : 'Agregar' }}
+        </button>
+
+        <button class="boton peligro" type="button" @click="cancelarFormulario">
+          Cancelar
+        </button>
       </form>
     </div>
 
     <div class="rejilla-ubicaciones">
-      <article v-for="ubicacion in ubicacionesFiltradas" :key="ubicacion.nombre" class="tarjeta-ubicacion">
+      <article
+        v-for="ubicacion in ubicacionesFiltradas"
+        :key="ubicacion.nombre"
+        class="tarjeta-ubicacion"
+      >
         <div class="icono-ubicacion">⌖</div>
         <h4>{{ ubicacion.nombre }}</h4>
         <p>{{ ubicacion.bloque }}</p>
-        <p>Muebles registrados: <strong>{{ contarMuebles(ubicacion.nombre) }}</strong></p>
+
+        <p>
+          Muebles registrados:
+          <strong>{{ contarMuebles(ubicacion.nombre) }}</strong>
+        </p>
+
+        <div v-if="!props.soloConsulta" class="acciones-mueble">
+          <button
+            class="boton principal"
+            type="button"
+            @click="prepararEdicion(ubicacion)"
+          >
+            ✎ Editar
+          </button>
+
+          <button
+            class="boton peligro"
+            type="button"
+            @click="eliminarUbicacion(ubicacion)"
+          >
+            ✕ Eliminar
+          </button>
+        </div>
       </article>
+
       <p v-if="ubicacionesFiltradas.length === 0" class="sin-resultados">
         No se encontraron ubicaciones.
       </p>

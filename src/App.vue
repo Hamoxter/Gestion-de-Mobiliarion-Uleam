@@ -174,24 +174,125 @@ const estadisticas = computed(() => ({
   deBaja: muebles.value.filter((mueble) => mueble.estado === 'De baja').length
 }))
 
-// Guardar registros
+// Guardar un mueble
 
 function guardarMueble(nuevoMueble) {
   muebles.value.push(nuevoMueble)
 }
 
+// Editar un mueble
+function editarMueble(datos) {
+  if (!esAdministrador.value) return
+
+  const indice = muebles.value.findIndex(
+    (item) => item.codigo === datos.codigoAnterior
+  )
+
+  if (indice !== -1) {
+    muebles.value.splice(indice, 1, datos.mueble)
+
+    // Actualizar el código en los registros relacionados
+    movimientos.value.forEach((movimiento) => {
+      if (movimiento.codigo === datos.codigoAnterior) {
+        movimiento.codigo = datos.mueble.codigo
+      }
+    })
+
+    historialEstados.value.forEach((cambio) => {
+      if (cambio.codigo === datos.codigoAnterior) {
+        cambio.codigo = datos.mueble.codigo
+      }
+    })
+  }
+}
+
+// Eliminar un mueble
+function eliminarMueble(codigo) {
+  if (!esAdministrador.value) return
+
+  muebles.value = muebles.value.filter(
+    (item) => item.codigo !== codigo
+  )
+}
+
+// Registrar ubicación
+
 function guardarUbicacion(nuevaUbicacion) {
   ubicaciones.value.push(nuevaUbicacion)
 }
 
+// Editar ubicación
+function editarUbicacion(datos) {
+  if (!esAdministrador.value) return
+
+  const indice = ubicaciones.value.findIndex(
+    (item) => item.nombre === datos.nombreAnterior
+  )
+
+  if (indice !== -1) {
+    // Actualizar también los muebles que usan esa ubicación
+    const nombreAnterior = datos.nombreAnterior
+
+    muebles.value.forEach((mueble) => {
+      if (mueble.ubicacion === nombreAnterior) {
+        mueble.ubicacion = datos.ubicacion.nombre
+      }
+    })
+
+    ubicaciones.value.splice(indice, 1, datos.ubicacion)
+  }
+}
+
+// Eliminar ubicación
+function eliminarUbicacion(nombre) {
+  if (!esAdministrador.value) return
+
+  ubicaciones.value = ubicaciones.value.filter(
+    (item) => item.nombre !== nombre
+  )
+}
+
+// Registrar responsable
 function guardarResponsable(nuevoResponsable) {
   responsables.value.push(nuevoResponsable)
 }
+// Editar responsable
+function editarResponsable(datos) {
+  if (!esAdministrador.value) return
+
+  const indice = responsables.value.findIndex(
+    (item) => item.nombre === datos.nombreAnterior
+  )
+
+  if (indice !== -1) {
+    const nombreAnterior = datos.nombreAnterior
+
+    // Actualizar el nombre en los muebles relacionados
+    muebles.value.forEach((mueble) => {
+      if (mueble.responsable === nombreAnterior) {
+        mueble.responsable = datos.responsable.nombre
+      }
+    })
+
+    responsables.value.splice(indice, 1, datos.responsable)
+  }
+}
+
+// Eliminar responsable
+function eliminarResponsable(nombre) {
+  if (!esAdministrador.value) return
+
+  responsables.value = responsables.value.filter(
+    (item) => item.nombre !== nombre
+  )
+}
+
+// Registrar movimiento
 
 function guardarMovimiento(nuevoMovimiento) {
   movimientos.value.push(nuevoMovimiento)
 
-  // Al registrar el traslado, actualizamos la ubicación del mueble.
+// Al registrar el movimiento, actualizamos la ubicación del mueble
   const mueble = muebles.value.find((item) => item.codigo === nuevoMovimiento.codigo)
   if (mueble) {
     mueble.ubicacion = nuevoMovimiento.destino
@@ -251,6 +352,8 @@ function importarReportes(reportesImportados) {
           :ubicaciones="ubicaciones"
           :responsables="responsables"
           @registrar="guardarMueble"
+          @editar="editarMueble"
+          @eliminar="eliminarMueble"  
         />
 
         <Ubicaciones
@@ -258,6 +361,8 @@ function importarReportes(reportesImportados) {
           :ubicaciones="ubicaciones"
           :muebles="muebles"
           @registrar="guardarUbicacion"
+          @editar="editarUbicacion"
+          @eliminar="eliminarUbicacion"
         />
 
         <Responsables
@@ -265,6 +370,8 @@ function importarReportes(reportesImportados) {
           :responsables="responsables"
           :muebles="muebles"
           @registrar="guardarResponsable"
+          @editar="editarResponsable"
+          @eliminar="eliminarResponsable"
         />
 
         <Movimientos
