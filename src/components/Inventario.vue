@@ -1,12 +1,15 @@
 <script setup>
 import { computed, ref } from 'vue'
 
+// Recibe los datos de las listas
 const props = defineProps({
   muebles: { type: Array, required: true },
   ubicaciones: { type: Array, required: true },
   responsables: { type: Array, required: true },
   soloConsulta: { type: Boolean, default: false }
 })
+
+// Envia los datos para registrar
 
 const emit = defineEmits(['registrar'])
 
