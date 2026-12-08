@@ -133,7 +133,7 @@ export function obtenerUsuarios() {
       correo: 'elianerazo@uleam.edu.ec',
       contrasena: 'elian123',
       rol: 'Consulta',
-      cargo: 'Estudiante'
+      cargo: 'Personal administrativo'
     }
   ]
 

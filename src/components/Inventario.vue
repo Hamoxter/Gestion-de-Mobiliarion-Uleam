@@ -241,6 +241,19 @@ function eliminarMueble(mueble) {
           <input v-model="formulario.nombre" required placeholder="Silla operativa" />
         </label>
 
+        <label>
+          Tipo
+          <select v-model="formulario.tipo" required>
+            <option>Silla</option>
+            <option>Escritorio</option>
+            <option>Mesa</option>
+            <option>Máquina</option>
+            <option>Archivador</option>
+            <option>Computador</option>
+            <option>Estantería</option>
+          </select>
+        </label>
+
         <!-- Estos campos solamente aparecen al registrar, no al editar -->
         <template v-if="codigoEdicion === null">
           <label>
